@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Predictive Urban Growth Modeling Engine — AI-powered geospatial analytics for real estate investment decision support.">
+  <title>Urban Growth Modeling Engine | Predictive Analytics</title>
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%234361ee'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='white'%3E🏙️%3C/text%3E%3C/svg%3E">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- App Styles -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Canvas Particle Background -->
+  <canvas id="particle-canvas"></canvas>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Zone Detail Slide-In Overlay -->
+  <div id="zone-detail-backdrop" class="zone-detail-overlay__backdrop"></div>
+  <div id="zone-detail-overlay" class="zone-detail-overlay">
+    <div class="zone-detail__header">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <div>
+          <div class="zone-detail__name" id="zone-detail-name">Zone Name</div>
+          <div class="zone-detail__city" id="zone-detail-city">City, State</div>
+        </div>
+        <button class="zone-detail__close" id="zone-detail-close">✕</button>
+      </div>
+    </div>
+    <div class="zone-detail__content" id="zone-detail-content">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- Main App Wrapper -->
+  <div id="app-wrapper">
+
+    <!-- ===== SECTION A: COMMAND BAR ===== -->
+    <nav class="command-bar">
+      <div class="command-bar__logo">
+        <div class="command-bar__logo-icon">📊</div>
+        <span>UrbanGrowth<span style="color: var(--accent-primary-light);">AI</span></span>
+      </div>
+
+      <div class="command-bar__controls">
+        <div class="control-group">
+          <span class="control-group__label">City</span>
+          <select class="control-select" id="city-selector"></select>
+        </div>
+
+        <div class="control-group">
+          <span class="control-group__label">Projection</span>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <input type="range" class="projection-slider" id="projection-slider" min="8" max="20" value="20" step="1">
+            <span class="projection-slider-value" id="projection-value">60 months</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="command-bar__right">
+        <button class="compare-btn" id="btn-compare" title="Compare Mode (C)">⚖️ Compare</button>
+        <button class="theme-toggle" id="theme-toggle" title="Toggle Theme">🌙</button>
+        <button class="btn-export" id="btn-export" title="Export Report">📄 Export PDF</button>
+        <div class="command-bar__clock" id="command-clock">--:--:-- IST</div>
+      </div>
+    </nav>
+
+    <!-- Compare Bar -->
+    <div class="compare-bar" id="compare-bar">
+      <span class="compare-bar__label">⚖️ Compare Mode</span>
+      <div class="compare-bar__zones" id="compare-zones"></div>
+      <span style="font-size: 0.72rem; color: var(--text-tertiary);">Click zones to add (max 4)</span>
+    </div>
+
+    <!-- ===== SECTION B: KPI COMMAND CENTER ===== -->
+    <section class="kpi-section reveal-section" id="kpi-section">
+      <!-- Populated dynamically -->
+      <div class="kpi-card skeleton" style="height: 130px;"></div>
+      <div class="kpi-card skeleton" style="height: 130px;"></div>
+      <div class="kpi-card skeleton" style="height: 130px;"></div>
+      <div class="kpi-card skeleton" style="height: 130px;"></div>
+      <div class="kpi-card skeleton" style="height: 130px;"></div>
+      <div class="kpi-card skeleton" style="height: 130px;"></div>
+      <div class="kpi-card skeleton" style="height: 130px;"></div>
+      <div class="kpi-card skeleton" style="height: 130px;"></div>
+    </section>
+
+    <!-- ===== SECTION C: GEOSPATIAL INTELLIGENCE CENTER ===== -->
+    <section class="map-analytics-section reveal-section">
+      <div class="map-container">
+        <!-- Map Search -->
+        <div class="map-search">
+          <span class="map-search__icon">🔍</span>
+          <input type="text" id="map-search-input" placeholder="Search zones... (press /)" autocomplete="off">
+        </div>
+
+        <!-- Map -->
+        <div id="main-map"></div>
+
+        <!-- Layer Controls -->
+        <div class="map-overlay-controls">
+          <button class="map-layer-btn active" data-layer="heatmap">🔥 Heatmap</button>
+          <button class="map-layer-btn active" data-layer="infrastructure">🏗️ Infrastructure</button>
+          <button class="map-layer-btn active" data-layer="zones">📍 Zone Markers</button>
+        </div>
+
+        <!-- Legend -->
+        <div class="map-legend">
+          <div class="map-legend__title">Growth Velocity Score</div>
+          <div class="map-legend__gradient"></div>
+          <div class="map-legend__labels">
+            <span>Low</span>
+            <span>Medium</span>
+            <span>High</span>
+          </div>
+          <div class="map-legend__items">
+            <div class="map-legend__item">
+              <div class="map-legend__dot" style="background: #10b981"></div>
+              Tier-1 Hotspot (75+)
+            </div>
+            <div class="map-legend__item">
+              <div class="map-legend__dot" style="background: #f59e0b"></div>
+              Emerging (50-74)
+            </div>
+            <div class="map-legend__item">
+              <div class="map-legend__dot" style="background: #4361ee"></div>
+              Stable (25-49)
+            </div>
+            <div class="map-legend__item">
+              <div class="map-legend__dot" style="background: #64748b"></div>
+              Cooling (&lt;25)
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Side Analytics Panel -->
+      <div class="analytics-side-panel">
+        <!-- Zone Rankings -->
+        <div class="zone-rankings">
+          <div class="zone-rankings__title">🏆 Zone Power Rankings</div>
+          <div class="zone-rankings__list" id="zone-rankings-list">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Radar Chart -->
+        <div class="radar-chart-card">
+          <div class="radar-chart-card__title">🎯 GVS Factor Breakdown</div>
+          <canvas id="radar-chart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== SECTION D: ANALYTICS COMMAND GRID ===== -->
+    <section class="analytics-grid reveal-section">
+      <!-- Price Velocity -->
+      <div class="analytics-tile">
+        <div class="analytics-tile__header">
+          <div class="analytics-tile__title">💹 Price Velocity Analyzer</div>
+          <div class="analytics-tile__subtitle">RTM vs UC vs Resale</div>
+        </div>
+        <div style="height: 260px;"><canvas id="price-velocity-chart"></canvas></div>
+      </div>
+
+      <!-- Rental vs Capital Scatter -->
+      <div class="analytics-tile">
+        <div class="analytics-tile__header">
+          <div class="analytics-tile__title">🎯 Rental vs Capital Value</div>
+          <div class="analytics-tile__subtitle">Yield Quadrant Analysis</div>
+        </div>
+        <div style="height: 260px;"><canvas id="rental-scatter-chart"></canvas></div>
+      </div>
+
+      <!-- Infrastructure Timeline -->
+      <div class="analytics-tile">
+        <div class="analytics-tile__header">
+          <div class="analytics-tile__title">🏗️ Infrastructure Pipeline</div>
+          <div class="analytics-tile__subtitle">Completion Progress</div>
+        </div>
+        <div style="height: 260px;"><canvas id="infra-timeline-chart"></canvas></div>
+      </div>
+
+      <!-- Supply Pipeline -->
+      <div class="analytics-tile">
+        <div class="analytics-tile__header">
+          <div class="analytics-tile__title">📦 Supply Pipeline</div>
+          <div class="analytics-tile__subtitle">Listings & Launches</div>
+        </div>
+        <div style="height: 260px;"><canvas id="supply-pipeline-chart"></canvas></div>
+      </div>
+
+      <!-- Risk-Return Scatter -->
+      <div class="analytics-tile">
+        <div class="analytics-tile__header">
+          <div class="analytics-tile__title">⚡ Risk-Return Matrix</div>
+          <div class="analytics-tile__subtitle">GVS vs Risk Index</div>
+        </div>
+        <div style="height: 260px;"><canvas id="risk-return-chart"></canvas></div>
+      </div>
+
+      <!-- Scenario ROI -->
+      <div class="analytics-tile">
+        <div class="analytics-tile__header">
+          <div class="analytics-tile__title">📊 Scenario ROI</div>
+          <div class="analytics-tile__subtitle">Bull / Base / Bear</div>
+        </div>
+        <div style="height: 260px;"><canvas id="scenario-bar-chart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- ===== SECTION E: PREDICTIVE PROJECTION THEATER ===== -->
+    <section class="projection-section reveal-section">
+      <div class="projection-section__header">
+        <div class="section-title">
+          <span class="section-title__icon">🔮</span>
+          Predictive Projection Theater
+        </div>
+      </div>
+
+      <div class="projection-grid">
+        <!-- Main Projection Chart -->
+        <div class="projection-chart-card">
+          <div class="projection-chart-card__title">Growth Trajectory — Bull / Base / Bear with Monte Carlo Bands</div>
+          <div style="height: 320px;"><canvas id="projection-chart"></canvas></div>
+        </div>
+
+        <!-- Scenario Comparison -->
+        <div class="projection-chart-card">
+          <div class="projection-chart-card__title">Scenario Comparison</div>
+          <table class="scenario-table">
+            <thead>
+              <tr>
+                <th>Scenario</th>
+                <th>Projected Price</th>
+                <th>Total ROI</th>
+                <th>Annual ROI</th>
+              </tr>
+            </thead>
+            <tbody id="scenario-table-body">
+              <tr><td colspan="4" style="text-align: center; color: var(--text-tertiary);">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== SECTION F: INVESTMENT DECISION SUPPORT ===== -->
+    <section class="investment-section reveal-section">
+      <div class="section-title" style="margin-bottom: var(--space-lg);">
+        <span class="section-title__icon">💼</span>
+        Investment Decision Support
+      </div>
+
+      <div class="investment-card" style="margin-bottom: var(--space-md);">
+        <div class="investment-card__title">🎯 Zone Recommendations</div>
+        <div class="recommendation-grid" id="recommendation-grid">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== SECTION G: DATA INTELLIGENCE FEED ===== -->
+    <section class="data-feed-section reveal-section">
+      <div class="section-title" style="margin-bottom: var(--space-lg);">
+        <span class="section-title__icon">📡</span>
+        Data Intelligence Feed
+      </div>
+
+      <div class="data-feed-grid">
+        <!-- Infrastructure Table -->
+        <div class="infra-table-card">
+          <div class="infra-table-card__header">
+            <div class="analytics-tile__title">📋 Municipal Declarations & Infrastructure</div>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn-export" id="btn-csv-infra" style="font-size: 0.68rem; padding: 4px 10px;">📥 CSV</button>
+              <button class="btn-export" id="btn-csv-zones" style="font-size: 0.68rem; padding: 4px 10px; background: var(--accent-success);">📥 Zones CSV</button>
+            </div>
+          </div>
+
+          <div class="infra-filter" style="margin-bottom: var(--space-md);">
+            <span class="filter-chip" data-type="metro">🚇 Metro</span>
+            <span class="filter-chip" data-type="road">🛣️ Road</span>
+            <span class="filter-chip" data-type="airport">✈️ Airport</span>
+            <span class="filter-chip" data-type="smart_city">🏗️ Smart City</span>
+            <span class="filter-chip" data-type="clu_change">📋 CLU</span>
+            <span class="filter-chip" data-type="flyover">🌉 Flyover</span>
+            <span class="filter-chip" data-type="utility">🔌 Utility</span>
+          </div>
+
+          <div class="infra-table-wrapper">
+            <table class="infra-table">
+              <thead>
+                <tr>
+                  <th>Project Name</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th>Budget</th>
+                  <th>Progress</th>
+                  <th>Completion</th>
+                  <th>Impact</th>
+                  <th>Authority</th>
+                </tr>
+              </thead>
+              <tbody id="infra-table-body">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Market Pulse Feed -->
+        <div class="market-pulse-card">
+          <div class="market-pulse-card__title">
+            <span style="display: inline-block; width: 8px; height: 8px; background: var(--accent-success); border-radius: 50%; animation: pulse-glow 2s ease-in-out infinite;"></span>
+            Market Pulse
+          </div>
+          <div class="pulse-feed" id="pulse-feed">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer style="text-align: center; padding: var(--space-xl); color: var(--text-muted); font-size: 0.72rem;">
+      <div style="margin-bottom: 8px;">
+        <span style="background: var(--gradient-hero); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; font-family: var(--font-display);">
+          UrbanGrowthAI
+        </span>
+        — Predictive Geospatial Analytics Engine
+      </div>
+      <div>
+        Data sources: Municipal Corporation Portals • 99acres • MagicBricks • Government Gazette<br>
+        <span style="color: var(--text-muted);">⚠️ Data is simulated for demonstration. Not financial advice.</span>
+      </div>
+      <div style="margin-top: 8px;">
+        Keyboard: <kbd style="background: var(--bg-tertiary); padding: 1px 5px; border-radius: 3px; font-size: 0.65rem;">/</kbd> Search
+        <kbd style="background: var(--bg-tertiary); padding: 1px 5px; border-radius: 3px; font-size: 0.65rem;">C</kbd> Compare
+        <kbd style="background: var(--bg-tertiary); padding: 1px 5px; border-radius: 3px; font-size: 0.65rem;">Esc</kbd> Close
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- ===== SCRIPTS ===== -->
+  <!-- Leaflet -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- jsPDF + html2canvas (for PDF export) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <!-- Data Layer -->
+  <script src="data/mock-data.js"></script>
+  <script src="data/analytics-engine.js"></script>
+  <script src="data/projection-engine.js"></script>
+
+  <!-- Modules -->
+  <script src="modules/particle-system.js"></script>
+  <script src="modules/map-controller.js"></script>
+  <script src="modules/chart-controller.js"></script>
+  <script src="modules/ui-controller.js"></script>
+  <script src="modules/export-controller.js"></script>
+
+  <!-- Master Controller -->
+  <script src="app.js"></script>
+
+</body>
+</html>
